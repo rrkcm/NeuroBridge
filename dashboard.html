@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroBridge - Emotion Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .emotion-card {
+            transition: all 0.3s ease;
+        }
+        .emotion-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 to-gray-800 min-h-screen text-white">
+    <!-- Navigation -->
+    <nav class="bg-gray-900 bg-opacity-80 backdrop-blur-lg py-4 px-6">
+        <div class="container mx-auto flex justify-between items-center">
+            <a href="index.html" class="text-2xl font-bold text-blue-400">NeuroBridge</a>
+            <div class="space-x-4">
+                <a href="index.html" class="hover:text-blue-400 transition-colors">
+                    <i class="fas fa-comment-alt mr-1"></i> Chat
+                </a>
+                <a href="dashboard.html" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                    <i class="fas fa-chart-line mr-2"></i>Dashboard
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold mb-2">Emotion Timeline</h1>
+            <p class="text-gray-400">Track your emotional journey and insights</p>
+        </header>
+
+        <!-- Stats Overview -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="glass-card rounded-xl p-6 emotion-card">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-blue-500 bg-opacity-20 text-blue-400 mr-4">
+                        <i class="fas fa-smile text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-sm">Dominant Emotion</p>
+                        <h3 id="dominant-emotion" class="text-2xl font-bold">-</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="glass-card rounded-xl p-6 emotion-card">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-green-500 bg-opacity-20 text-green-400 mr-4">
+                        <i class="fas fa-chart-line text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-sm">Empathy Index</p>
+                        <h3 id="empathy-index" class="text-2xl font-bold">-</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="glass-card rounded-xl p-6 emotion-card">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-purple-500 bg-opacity-20 text-purple-400 mr-4">
+                        <i class="fas fa-clock text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-sm">Session Duration</p>
+                        <h3 id="session-duration" class="text-2xl font-bold">-</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="glass-card rounded-xl p-6 emotion-card">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-yellow-500 bg-opacity-20 text-yellow-400 mr-4">
+                        <i class="fas fa-comments text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-sm">Messages</p>
+                        <h3 id="message-count" class="text-2xl font-bold">-</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Emotion Timeline Chart -->
+            <div class="glass-card rounded-xl p-6">
+                <h3 class="text-lg font-semibold mb-4">Emotion Timeline</h3>
+                <div class="h-64">
+                    <canvas id="emotionTimelineChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Emotion Distribution -->
+            <div class="glass-card rounded-xl p-6">
+                <h3 class="text-lg font-semibold mb-4">Emotion Distribution</h3>
+                <div class="h-64">
+                    <canvas id="emotionDistributionChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Session Summary -->
+        <div class="glass-card rounded-xl p-6 mb-8">
+            <h3 class="text-lg font-semibold mb-4">Session Summary</h3>
+            <div id="session-summary" class="space-y-4">
+                <div class="animate-pulse">
+                    <div class="h-4 bg-gray-700 rounded w-3/4 mb-2"></div>
+                    <div class="h-4 bg-gray-700 rounded w-1/2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Emotions -->
+        <div class="glass-card rounded-xl p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold">Recent Emotions</h3>
+                <span class="text-sm text-gray-400">Last 10 minutes</span>
+            </div>
+            <div id="recent-emotions" class="flex space-x-2 overflow-x-auto pb-2">
+                <!-- Will be populated by JavaScript -->
+                <div class="animate-pulse h-12 w-12 rounded-full bg-gray-700"></div>
+                <div class="animate-pulse h-12 w-12 rounded-full bg-gray-700"></div>
+                <div class="animate-pulse h-12 w-12 rounded-full bg-gray-700"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="dashboard.js"></script>
+</body>
+</html>

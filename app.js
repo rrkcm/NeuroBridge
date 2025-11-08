@@ -7,6 +7,7 @@ let emotionUpdateInterval = null;
 let currentEmotion = 'neutral';
 let emotionHistory = [];
 const MAX_HISTORY = 50; // Number of emotion data points to keep
+let accessibilityManager = null; // Reference to the accessibility manager
 
 // DOM Elements
 const videoElement = document.getElementById('video');
@@ -62,6 +63,27 @@ function init() {
     setupEventListeners();
     createToneSelector();
     initializeEmotionTimeline();
+    
+    // Initialize Accessibility Manager if the element exists
+    if (document.getElementById('accessibility-panel')) {
+        // The AccessibilityManager will initialize itself when the DOM is loaded
+        // We just need to store a reference to it
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.accessibilityManager) {
+                accessibilityManager = window.accessibilityManager;
+                
+                // Update emotion display when accessibility settings change
+                document.addEventListener('emotionDisplayChanged', (e) => {
+                    updateEmotionDisplay(currentEmotion);
+                });
+                
+                // Apply calm mode if enabled
+                if (accessibilityManager.settings.calmMode) {
+                    document.documentElement.classList.add('calm-mode');
+                }
+            }
+        });
+    }
 }
 
 // Set up event listeners
@@ -192,8 +214,18 @@ function stopEmotionDetection() {
     }
 }
 
-// Update background based on emotion
+// Update background based on emotion and accessibility settings
 function updateBackgroundForEmotion(emotion) {
+    // Skip background updates in calm mode or if high contrast is enabled
+    if (accessibilityManager?.settings?.calmMode || 
+        accessibilityManager?.settings?.highContrast) {
+        // Reset to default background when in high contrast or calm mode
+        const root = document.documentElement;
+        root.style.removeProperty('--bg-gradient-start');
+        root.style.removeProperty('--bg-gradient-end');
+        return;
+    }
+    
     const root = document.documentElement;
     
     // Define gradient colors for each emotion
@@ -216,10 +248,11 @@ function updateBackgroundForEmotion(emotion) {
     root.style.setProperty('--bg-gradient-end', end);
 }
 
-// Update emotion display with tooltip
+// Update emotion display with accessibility support
 function updateEmotionDisplay(emotion) {
+    if (!emotion) return;
+    
     currentEmotion = emotion;
-    updateBackgroundForEmotion(emotion);
     
     const emotionIcons = {
         happy: '😊',
@@ -231,7 +264,17 @@ function updateEmotionDisplay(emotion) {
         neutral: '😐'
     };
     
-    const emotionText = {
+    const emotionLabels = {
+        happy: 'Happy',
+        sad: 'Sad',
+        angry: 'Angry',
+        surprised: 'Surprised',
+        fearful: 'Fearful',
+        disgusted: 'Disgusted',
+        neutral: 'Neutral'
+    };
+    
+    const emotionDescriptions = {
         happy: 'You seem happy!',
         sad: 'You seem a bit down.',
         angry: 'You seem frustrated.',
@@ -251,16 +294,56 @@ function updateEmotionDisplay(emotion) {
         neutral: 'How are you feeling right now?'
     };
     
-    // Update emotion display with tooltip
+    // Get display mode from accessibility settings or default to 'emoji'
+    let displayMode = 'emoji';
+    if (accessibilityManager && accessibilityManager.settings) {
+        displayMode = accessibilityManager.settings.emotionDisplay || 'emoji';
+    }
+    
+    let displayContent = '';
+    let ariaLabel = `${emotionLabels[emotion] || 'Neutral'}: ${emotionDescriptions[emotion]}`;
+    
+    // Determine what to display based on accessibility settings
+    switch (displayMode) {
+        case 'text':
+            displayContent = `<span class="text-gray-700">${emotionLabels[emotion] || 'Neutral'}</span>`;
+            break;
+        case 'both':
+            displayContent = `
+                <span class="text-3xl mr-2">${emotionIcons[emotion] || '😐'}</span>
+                <span class="text-gray-700">${emotionLabels[emotion] || 'Neutral'}</span>
+            `;
+            break;
+        case 'emoji':
+        default:
+            displayContent = `<span class="text-3xl">${emotionIcons[emotion] || '😐'}</span>`;
+            break;
+    }
+    
+    // Apply text size if accessibility manager is available
+    const textSizeClass = accessibilityManager?.settings?.textSize === 0 ? 'text-sm' : 
+                         accessibilityManager?.settings?.textSize === 2 ? 'text-lg' : 'text-base';
+    
+    // Apply high contrast if enabled
+    const highContrastClass = (accessibilityManager?.settings?.highContrast) ? 'border-2 border-white p-2 rounded' : '';
+    
+    // Update emotion display
     if (emotionDisplay) {
         emotionDisplay.innerHTML = `
-            <div class="inline-flex items-center" 
-                 data-tooltip="${emotionText[emotion]} ${suggestionText[emotion]}"
+            <div class="inline-flex items-center ${textSizeClass} ${highContrastClass}" 
+                 role="status"
+                 aria-live="polite"
+                 aria-label="${ariaLabel}"
+                 data-tooltip="${emotionDescriptions[emotion]} ${suggestionText[emotion]}"
                  data-tooltip-position="top">
-                <span class="text-3xl mr-2">${emotionIcons[emotion]}</span>
-                <span class="text-gray-700">${emotionText[emotion]}</span>
+                ${displayContent}
             </div>
         `;
+    }
+    
+    // Update background based on emotion (respect calm mode)
+    if (!accessibilityManager?.settings?.calmMode) {
+        updateBackgroundForEmotion(emotion);
     }
     
     // Add to emotion history for timeline
